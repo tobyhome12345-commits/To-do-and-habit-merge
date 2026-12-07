@@ -1,0 +1,1 @@
+var e=[];function t(t){return e.push(t),()=>{let n=e.lastIndexOf(t);n>=0&&e.splice(n,1)}}function n(){let t=e[e.length-1];return t?(t(),!0):!1}export{t as n,n as t};

@@ -29,6 +29,14 @@ export interface DateRange {
   to: DateKey | null;
 }
 
+/**
+ * A vacation-mode range. Every habit is paused during it, except the ones in `keep`, which carry on
+ * as normal (due, streaks, reminders). `keep` is left out when it's empty.
+ */
+export interface Vacation extends DateRange {
+  keep?: string[];
+}
+
 export type TimeOfDay = 'morning' | 'afternoon' | 'evening' | 'anytime';
 
 export interface Habit {
@@ -60,8 +68,8 @@ export interface Habit {
 export interface Settings {
   /** 0 = Sunday, 1 = Monday */
   weekStart: 0 | 1;
-  /** "Vacation mode": every habit is paused during these ranges. */
-  vacations: DateRange[];
+  /** "Vacation mode": habits are paused during these ranges (except each range's `keep`). */
+  vacations: Vacation[];
 }
 
 /** completions[habitId][dateKey] = taps that day (only days with > 0 are stored). */

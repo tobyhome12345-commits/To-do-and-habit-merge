@@ -154,3 +154,14 @@ describe('saying when reminders will fire', () => {
     expect(titles).toContain('📚 Read');
   });
 });
+
+describe('habit reminders in vacation mode', () => {
+  it('habits kept going on vacation still get their reminders', () => {
+    let d = withHabit();
+    d = withHabit({}, d); // h1
+    d = applyHabitAction(d, { type: 'pause', id: 'all', from: TODAY, to: null, keep: ['h1'] });
+    const plan = planHabitReminders(d, NOW);
+    expect(plan.length).toBeGreaterThan(0);
+    expect(plan.every((p) => p.habitId === 'h1')).toBe(true);
+  });
+});

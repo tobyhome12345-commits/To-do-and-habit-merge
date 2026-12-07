@@ -1,5 +1,5 @@
 import { defaultState } from '../../src/habits/lib/normalize';
-import type { HabitState, DateKey, DateRange, Habit, Schedule } from '../../src/habits/lib/types';
+import type { HabitState, DateKey, Habit, Schedule, Vacation } from '../../src/habits/lib/types';
 
 export const TODAY = '2026-11-24'; // a Tuesday; weeks start on Monday (2026-11-23)
 
@@ -29,7 +29,7 @@ export function days(...list: string[]): Record<DateKey, number> {
   return Object.fromEntries(list.map((d) => (d.includes(':') ? [d.split(':')[0], Number(d.split(':')[1])] : [d, 1])));
 }
 
-export function mkState(habits: Habit[], completions: HabitState['completions'] = {}, vacations: DateRange[] = []): HabitState {
+export function mkState(habits: Habit[], completions: HabitState['completions'] = {}, vacations: Vacation[] = []): HabitState {
   const s = defaultState();
   return { ...s, habits, completions, settings: { ...s.settings, vacations } };
 }

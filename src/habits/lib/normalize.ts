@@ -1,6 +1,6 @@
 import { isValidTime, todayKey } from '../../core/dates';
 import { DEFAULT_HABIT_COLOR, LEGACY_COLOR_MAP } from '../../core/colors';
-import type { HabitState, DateKey, DateRange, Habit, HabitRule, Schedule, TimeOfDay } from './types';
+import type { HabitState, DateKey, DateRange, Habit, HabitRule, Schedule, TimeOfDay, Vacation } from './types';
 
 /*
  * Validates and repairs habit data from storage or a backup file. This is the Habit Tracker's
@@ -67,6 +67,20 @@ function normalizeRanges(raw: unknown): DateRange[] {
     .filter(isObj)
     .filter((r) => isDay(r.from) && (r.to === null || r.to === undefined || isDay(r.to)))
     .map((r) => ({ from: r.from as DateKey, to: isDay(r.to) ? (r.to < (r.from as DateKey) ? (r.from as DateKey) : r.to) : null }))
+    .sort((a, b) => (a.from < b.from ? -1 : 1));
+}
+
+/** Vacation ranges, plus the habits each one keeps going (ids, no repeats; left out when empty). */
+function normalizeVacations(raw: unknown): Vacation[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter(isObj)
+    .flatMap((r): Vacation[] => {
+      const [range] = normalizeRanges([r]);
+      if (!range) return [];
+      const keep = Array.isArray(r.keep) ? [...new Set(r.keep.filter((id): id is string => typeof id === 'string' && id !== ''))] : [];
+      return [keep.length ? { ...range, keep } : range];
+    })
     .sort((a, b) => (a.from < b.from ? -1 : 1));
 }
 
@@ -152,7 +166,7 @@ export function normalizeState(raw: unknown): HabitState {
     notes,
     settings: {
       weekStart: s.weekStart === 0 ? 0 : 1,
-      vacations: normalizeRanges(isObj(raw.settings) ? s.vacations : raw.vacations),
+      vacations: normalizeVacations(isObj(raw.settings) ? s.vacations : raw.vacations),
     },
   };
 }

@@ -1,5 +1,5 @@
 import type { LocalTime } from '../core/dates';
-import type { Completions, DateRange, Habit, Notes } from '../habits/lib/types';
+import type { Completions, Habit, Notes, Vacation } from '../habits/lib/types';
 import type { List, Task, ViewPrefs } from '../todo/model/types';
 
 /*
@@ -38,8 +38,8 @@ export interface HabitData {
   habits: Habit[];
   completions: Completions;
   notes: Notes;
-  /** "Vacation mode": every habit is paused during these ranges. */
-  vacations: DateRange[];
+  /** "Vacation mode": habits are paused during these ranges (except each range's `keep`). */
+  vacations: Vacation[];
 }
 
 /** The to-do half (from Doable). */

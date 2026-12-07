@@ -1,7 +1,7 @@
 import { addDays, todayKey } from '../../core/dates';
 import { uid } from '../../core/ids';
 import { ruleOn, sameSchedule } from './schedule';
-import type { HabitState, DateKey, DateRange, Habit, Schedule, Settings, TimeOfDay } from './types';
+import type { HabitState, DateKey, DateRange, Habit, Schedule, Settings, TimeOfDay, Vacation } from './types';
 
 /** Everything the add/edit sheet can set. */
 export interface HabitInput {
@@ -27,8 +27,10 @@ export type Action =
   | { type: 'setNote'; id: string; date: DateKey; text: string }
   | { type: 'archive'; id: string; today?: DateKey }
   | { type: 'restore'; id: string; today?: DateKey }
-  /** Pause one habit, or every habit ('all' = vacation mode). */
-  | { type: 'pause'; id: string | 'all'; from: DateKey; to: DateKey | null }
+  /** Pause one habit, or every habit ('all' = vacation mode, except the habits in `keep`). */
+  | { type: 'pause'; id: string | 'all'; from: DateKey; to: DateKey | null; keep?: string[] }
+  /** Change which habits keep going during the current (or next) vacation. */
+  | { type: 'vacationKeep'; keep: string[]; today?: DateKey }
   | { type: 'resume'; id: string | 'all'; today?: DateKey }
   /** Move a habit to where `overId` is (drag to reorder). */
   | { type: 'reorder'; id: string; overId: string }
@@ -58,11 +60,32 @@ function withRule(h: Habit, target: number, schedule: Schedule, today: DateKey):
 }
 
 /** End ranges that are active today (from today on), drop ones that haven't started. */
-function endRanges(ranges: DateRange[], today: DateKey): DateRange[] {
+function endRanges<T extends DateRange>(ranges: T[], today: DateKey): T[] {
   const yesterday = addDays(today, -1);
   return ranges
     .filter((r) => r.from < today || (r.to !== null && r.to < today))
     .map((r) => (r.to === null || r.to >= today ? { ...r, to: yesterday } : r));
+}
+
+/** A vacation range with its kept habits (no repeats; left out when there are none). */
+function withKeep(r: DateRange, keep: string[] | undefined): Vacation {
+  const ids = [...new Set(keep ?? [])];
+  return ids.length ? { from: r.from, to: r.to, keep: ids } : { from: r.from, to: r.to };
+}
+
+/**
+ * New kept habits for the vacation that's on now (or coming up). Earlier days of a vacation that's
+ * already running keep their old choice (the range is split at today), so history never changes:
+ * a habit you add today can't "miss" the days before it was added.
+ */
+function setVacationKeep(vacations: Vacation[], keep: string[], today: DateKey): Vacation[] {
+  const i = vacations.findIndex((r) => r.to === null || r.to >= today);
+  if (i < 0) return vacations;
+  const v = vacations[i];
+  if (v.from >= today) return vacations.map((r, j) => (j === i ? withKeep(v, keep) : r));
+  const before = { ...v, to: addDays(today, -1) };
+  const after = withKeep({ from: today, to: v.to }, keep);
+  return [...vacations.slice(0, i), before, after, ...vacations.slice(i + 1)];
 }
 
 export function reducer(state: HabitState, action: Action): HabitState {
@@ -104,7 +127,9 @@ export function reducer(state: HabitState, action: Action): HabitState {
       const notes = { ...state.notes };
       delete completions[action.id];
       delete notes[action.id];
-      return { ...state, habits: state.habits.filter((h) => h.id !== action.id), completions, notes };
+      // A deleted habit can't keep going on vacation any more.
+      const vacations = state.settings.vacations.map((v) => (v.keep?.includes(action.id) ? withKeep(v, v.keep.filter((id) => id !== action.id)) : v));
+      return { ...state, habits: state.habits.filter((h) => h.id !== action.id), completions, notes, settings: { ...state.settings, vacations } };
     }
     case 'tap':
       return setDay(state, action.id, action.date, (state.completions[action.id]?.[action.date] ?? 0) + action.delta);
@@ -135,7 +160,7 @@ export function reducer(state: HabitState, action: Action): HabitState {
     }
     case 'pause': {
       const range = { from: action.from, to: action.to !== null && action.to < action.from ? action.from : action.to };
-      if (action.id === 'all') return { ...state, settings: { ...state.settings, vacations: [...state.settings.vacations, range] } };
+      if (action.id === 'all') return { ...state, settings: { ...state.settings, vacations: [...state.settings.vacations, withKeep(range, action.keep)] } };
       return { ...state, habits: state.habits.map((h) => (h.id === action.id ? { ...h, pauses: [...h.pauses, range] } : h)) };
     }
     case 'resume': {
@@ -143,6 +168,8 @@ export function reducer(state: HabitState, action: Action): HabitState {
       if (action.id === 'all') return { ...state, settings: { ...state.settings, vacations: endRanges(state.settings.vacations, today) } };
       return { ...state, habits: state.habits.map((h) => (h.id === action.id ? { ...h, pauses: endRanges(h.pauses, today) } : h)) };
     }
+    case 'vacationKeep':
+      return { ...state, settings: { ...state.settings, vacations: setVacationKeep(state.settings.vacations, action.keep, action.today ?? todayKey()) } };
     case 'reorder': {
       const from = state.habits.findIndex((h) => h.id === action.id);
       const to = state.habits.findIndex((h) => h.id === action.overId);

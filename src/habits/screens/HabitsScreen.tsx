@@ -13,7 +13,7 @@ import { Tick } from '../../shared/Tick';
 import { useUI } from '../../data/ui';
 import { useHabitCheck } from '../useHabitCheck';
 import { STAGE_BADGES, dayContext, tickLevel, tickMessage, tickMood } from '../../mascot/mood';
-import { TIME_OPTIONS, liveHabits, pauseOn, todayInfo, type TodayInfo } from '../lib/schedule';
+import { TIME_OPTIONS, keepsGoing, liveHabits, todayInfo, vacationOn, type TodayInfo } from '../lib/schedule';
 import { bestStreak, currentStreak, type Streak } from '../lib/streaks';
 import type { TickMood } from '../../mascot/tick';
 import type { DateKey, Habit } from '../lib/types';
@@ -94,8 +94,8 @@ export function HabitsScreen({ today, hour }: Props) {
   const groups = grouped
     ? TIME_OPTIONS.map((t) => ({ key: t.value, label: `${t.icon} ${t.label}`, rows: main.filter((r) => r.habit.timeOfDay === t.value) })).filter((g) => g.rows.length)
     : [{ key: 'all', label: '', rows: main }];
-  const vacation = habits.length > 0 ? pauseOn(habits[0], state.settings, today) : null;
-  const onVacation = vacation?.vacation ? vacation.range : null;
+  const onVacation = habits.length > 0 ? vacationOn(state.settings, today) : null;
+  const stillGoing = onVacation ? habits.filter((h) => keepsGoing(onVacation, h.id)) : [];
 
   const [restCollapsed, setRestCollapsed] = useState(() => {
     try {
@@ -158,7 +158,9 @@ export function HabitsScreen({ today, hour }: Props) {
           <span className="vacation-text">
             <b>Vacation mode</b>
             <small>
-              Streaks are frozen{onVacation.to ? ` until ${formatDate(onVacation.to, { month: 'short', day: 'numeric' })}` : ''}. Enjoy the break!
+              {stillGoing.length ? 'Other streaks are frozen' : 'Streaks are frozen'}
+              {onVacation.to ? ` until ${formatDate(onVacation.to, { month: 'short', day: 'numeric' })}` : ''}. Enjoy the break!
+              {stillGoing.length > 0 && ` Still going: ${stillGoing.map((h) => `${h.emoji} ${h.name}`).join(', ')}.`}
             </small>
           </span>
           <button className="btn btn-soft small" onClick={() => dispatch({ type: 'resume', id: 'all' })}>

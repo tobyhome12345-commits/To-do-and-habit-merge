@@ -882,3 +882,32 @@
   height: 38px;
   color: var(--text-3);
 }
+
+/* Settings › Vacation mode: habits that keep going */
+.keep-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.keep-picker__title {
+  margin: 0;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.keep-picker__hint {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-2);
+  line-height: 1.35;
+}
+
+.keep-picker .chip {
+  gap: 4px;
+}
+
+.keep-picker .chip:not(.selected) {
+  background: var(--surface-2);
+  border-color: var(--border);
+}

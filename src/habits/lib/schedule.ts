@@ -4,7 +4,7 @@
  * and Tick all ask these functions, so they always agree.
  */
 import { addDays, diffDays, eachDay, formatDate, maxKey, minKey, startOfWeek, weekday } from '../../core/dates';
-import type { HabitState, Completions, DateKey, DateRange, Habit, HabitRule, Schedule, Settings, TimeOfDay } from './types';
+import type { HabitState, Completions, DateKey, DateRange, Habit, HabitRule, Schedule, Settings, TimeOfDay, Vacation } from './types';
 
 export const DAILY: Schedule = { kind: 'daily' };
 
@@ -30,9 +30,17 @@ export function isMet(h: Habit, c: Completions, d: DateKey): boolean {
 
 const inRange = (r: DateRange, d: DateKey) => d >= r.from && (r.to === null || d <= r.to);
 
-/** The pause or vacation covering day `d`, if any. */
+/** The vacation-mode range covering day `d`, if any (whichever habits it keeps going). */
+export function vacationOn(s: Settings, d: DateKey): Vacation | null {
+  return s.vacations.find((r) => inRange(r, d)) ?? null;
+}
+
+/** Does this vacation leave the habit going as normal? */
+export const keepsGoing = (v: Vacation, id: string): boolean => v.keep?.includes(id) ?? false;
+
+/** The pause or vacation covering day `d`, if any. Habits a vacation keeps going aren't paused by it. */
 export function pauseOn(h: Habit, s: Settings, d: DateKey): { range: DateRange; vacation: boolean } | null {
-  const v = s.vacations.find((r) => inRange(r, d));
+  const v = s.vacations.find((r) => inRange(r, d) && !keepsGoing(r, h.id));
   if (v) return { range: v, vacation: true };
   const p = h.pauses.find((r) => inRange(r, d));
   return p ? { range: p, vacation: false } : null;
